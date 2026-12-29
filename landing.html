@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 静默改数据 Diff 守卫 — 日更三作 ThreeADay</title>
+<style>
+  :root{--bg:#0f1419;--card:#1a222c;--text:#e8eef4;--muted:#9db2c3;--accent:#ffb454;--danger:#ff6b6b;--ok:#4ade80}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7}
+  .wrap{max-width:860px;margin:0 auto;padding:48px 20px 64px}
+  .brand{color:var(--accent);font-weight:700;letter-spacing:.08em;font-size:14px}
+  h1{font-size:clamp(28px,5vw,42px);line-height:1.3;margin:14px 0 12px}
+  .sub{color:var(--muted);font-size:18px;max-width:640px}
+  .demo{background:var(--card);border:1px solid #2a3644;border-radius:12px;padding:20px 22px;margin:32px 0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;overflow-x:auto;white-space:pre}
+  .demo .hi{color:var(--danger)} .demo .cmd{color:var(--ok)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin:32px 0}
+  .card{background:var(--card);border:1px solid #2a3644;border-radius:12px;padding:22px}
+  .card h3{font-size:18px;margin-bottom:8px;color:var(--accent)}
+  .card p{color:var(--muted);font-size:15px}
+  h2{font-size:24px;margin:40px 0 14px}
+  ul{color:var(--muted);padding-left:20px} li{margin:6px 0}
+  .price{display:flex;gap:16px;flex-wrap:wrap;margin-top:16px}
+  .tier{flex:1;min-width:220px;background:var(--card);border:1px solid #2a3644;border-radius:12px;padding:22px}
+  .tier .amt{font-size:30px;font-weight:800;color:var(--text)}
+  .tier p{color:var(--muted);font-size:14px;margin-top:6px}
+  .note{border-left:3px solid var(--accent);padding:10px 16px;color:var(--muted);background:rgba(255,180,84,.06);margin:20px 0;font-size:15px}
+  footer{margin-top:56px;padding-top:20px;border-top:1px solid #2a3644;color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">日更三作 ThreeADay</div>
+  <h1>AI 改完你的表格，<br>你怎么知道它没顺手改别的？</h1>
+  <p class="sub">Diff 守卫：纯本地小工具。给它改前、改后两个 CSV/JSON，它按主键对齐逐字段比对，
+  把数值突变、整列刷常数、静默删行这类事故一条条摆到你面前，并生成审计报告。</p>
+
+  <div class="demo"><span class="cmd">$ python3 diff_guard.py before.csv after.csv --key id --report 审计报告.md</span>
+行增删: +0 / -3；字段改动: 24 处
+<span class="hi">[high] 数值突变超阈值: 香蕉 price 100.00 → 1000.00（+900%）</span>
+<span class="hi">[high] 整列被替换为常数: 列「status」9/9 都是「active」，旧值有 3 种</span>
+<span class="hi">[high] 空值率骤升: 列「rating」空值率 0% → 33%</span>
+结论: ⚠️ 高风险（退出码 1，CI 可拦截）</div>
+
+  <div class="grid">
+    <div class="card"><h3>不止 diff，是模式识别</h3>
+      <p>git diff 只会飘红一片。守卫识别 11 种静默改动模式：数值突变、整列常数、行数异常、空值骤升、类型被改、精度截断、重复行、列被删/改名、行序打乱、日期格式被改、主键破损——每种都给出证据。</p></div>
+    <div class="card"><h3>按主键对齐，不怕换序</h3>
+      <p>AI 把行序打乱、增删几行，字段比对依然准确；行序变化本身单独报告。浮点容差可调，0.30000000000000004 不会误报。</p></div>
+    <div class="card"><h3>纯本地，零成本接入</h3>
+      <p>Python 标准库单文件，无需联网、无需 API key、数据不出本机。退出码 0/1/2 直接进 CI；--json 输出接你的流水线；--report 出 Markdown 审计报告留档。</p></div>
+  </div>
+
+  <h2>定价建议</h2>
+  <div class="price">
+    <div class="tier"><div class="amt">免费</div><p>开源版：全部检测模式 + 报告 + CI 退出码。先让它在你的流水线里跑起来。</p></div>
+    <div class="tier"><div class="amt">¥29 / 次</div><p>代跑审计：把改前/改后文件发来（可脱敏），24 小时内回审计报告 + 逐条处置建议，站内私信联系。</p></div>
+    <div class="tier"><div class="amt">¥199 起</div><p>定制接入：按你的表结构定主键/阈值/白名单，接进现有脚本或 CI，附使用说明。</p></div>
+  </div>
+
+  <h2>诚实边界</h2>
+  <div class="note">它只报告「改了什么」，不判断改动是否正确——100→1000 可能是事故，也可能是你让它改的，
+  最后由人确认。没有稳定主键时只能按行序比对；百万行以上请先抽样；
+  不处理 .xlsx 和嵌套 JSON（先导出 CSV / JSON 数组）。阈值是经验警戒线，宁可多报让你确认，不替你放行。</div>
+
+  <h2>适合谁</h2>
+  <ul>
+    <li>经常让 AI 改表、清洗数据、合并 CSV 的运营 / 分析师 / 独立开发者</li>
+    <li>数据以文件在脚本、Excel、AI 之间流转，没有数据库审计兜底的团队</li>
+    <li>想在 CI 里给数据文件加一道"改动守门"的工程师</li>
+  </ul>
+
+  <footer>日更三作 ThreeADay · 日更三个 AI 项目，成败都公开<br>
+  本页为单文件落地页，无外部资源；工具纯本地运行，数据不出本机。</footer>
+</div>
+</body>
+</html>

@@ -104,9 +104,7 @@ diff-guard/
 │   └── 审计报告样例.md         # 对 CSV 样例真跑生成的报告
 ├── tests/
 │   └── test_diff_guard.py     # 22 个 unittest：各模式/退出码/容差/主键对齐
-├── landing.html               # 单文件落地页（内联 CSS，无外部资源）
-├── 定价与获客.md
-└── 发布包.md
+└── landing.html               # 单文件落地页（内联 CSS，无外部资源）
 ```
 
 ## 跑测试
@@ -118,4 +116,59 @@ python3 -m unittest discover -s tests -v
 
 ---
 
-日更三作 ThreeADay · 日更三个 AI 项目，成败都公开
+# diff-guard · Silent Data-Change Diff Guard (English)
+
+After an AI edits your spreadsheet, cleans your data, or merges your CSVs, how do you know it **only changed what you asked**? It may have flattened a column to a constant, turned 100 into 1000, dropped rows, or reformatted every date — while the file still looks "fine".
+
+Diff Guard is a purely local Python tool (standard library, zero dependencies, no network, no API key): give it the before/after CSV or JSON, it aligns rows by primary key, compares field by field, detects 11 typical "silent change" patterns, produces a Markdown audit report, and uses exit codes to tell CI whether to block.
+
+## Versus git diff / database audit logs
+
+| | git diff | DB audit log | Diff Guard |
+|---|---|---|---|
+| Target | text lines | in-database transactions | CSV / JSON data files |
+| Rows reordered | everything lights up red | n/a | aligned by primary key, no false alarm (reordering reported separately) |
+| 100 → 1000 | looks like a typo fix | one UPDATE row | numeric mutation over threshold, high-risk alert |
+| Column flattened to one value | a pile of row diffs, no pattern | a pile of UPDATEs | calls out "column replaced by constant" directly |
+| Prerequisite | file is in git | data in a DB with auditing on | just two files; run it right after the AI edit |
+
+It fills the gap where data moves as files between AI, scripts, and Excel with no audit at all.
+
+## Quick start
+
+```bash
+python3 diff_guard.py sample/before.csv sample/after.csv --key id
+python3 diff_guard.py old.csv new.csv --key id --report audit.md
+python3 diff_guard.py sample/before.json sample/after.json --key id
+python3 diff_guard.py old.csv new.csv --key id --threshold 0.2 --json
+python3 diff_guard.py before.csv after.csv --key id || echo "high-risk data change; confirm manually before merging"
+```
+
+The sample in `sample/` plants all 11 silent-change patterns; the run flags them and concludes high risk (exit code 1). Full sample report: `sample_output/审计报告样例.md`.
+
+## Features
+
+- **Formats**: CSV (UTF-8, BOM tolerated), JSON arrays of objects.
+- **Primary-key alignment**: `--key` pairs rows by key so reordering doesn't false-alarm; without it, rows align by position with an explicit warning. Duplicate keys keep the first row and are reported; empty-key rows are counted separately, never silently merged.
+- **Row add/remove + field-level diff**: added/removed key lists, old→new value and relative change per field.
+- **11 silent-change patterns**, each with an explicit rule: numeric mutation over `--threshold` (default 50%; 0→non-zero counts); column replaced by a constant (≥95% same new value, diverse old values); row-count swing ≥±10%; null-rate jump ≥15pp; field type change; numeric precision truncation; new duplicate rows; column deleted / suspected rename (≥50% aligned values equal); row order shuffled (≥30% of shared keys moved, medium); date format changed (medium); primary-key integrity issues (duplicate/empty keys in the new file).
+- **Float tolerance** `--tolerance` (default 1e-9): `0.30000000000000004` vs `0.3` is not a change.
+- **Exit codes**: `0` clean or minor, `1` over-threshold/high-risk patterns, `2` usage/file error. CI-ready.
+- **Audit report** via `--report file.md`; **machine-readable** output via `--json`.
+
+## Honest limitations
+
+- **It reports differences; it cannot judge whether a change is "correct."** 100→1000 may be the AI's mistake or your instruction. The tool surfaces suspicious changes; a human decides.
+- **Primary-key assumption**: alignment quality depends on a stable, unique key. Without one, row inserts/deletes/sorts cause large misaligned false alarms (the tool warns). A row whose key itself changed looks like delete+add.
+- **Large-file ceiling**: everything loads into memory and compares cell by cell. Roughly 100k rows × 20 columns is fine in seconds; beyond ~1M rows, sample or shard first. Not a streaming/distributed diff engine.
+- **Coarse type inference**: CSV values are strings; types are guessed from content (leading-zero IDs like `00123` look numeric); dates only in common separator formats (`20261229` is not recognized; DD/MM vs MM/DD are indistinguishable).
+- **Thresholds are rules of thumb** (row count ±10%, null rate +15pp, constant column 95%): normal business fluctuation can trigger them. It would rather over-report for your confirmation than wave changes through.
+- **Not handled**: Excel .xlsx, nested JSON, multi-table joins, cell formulas. Save as CSV / export a JSON array first.
+- **Report truncation**: the Markdown field-change table caps at 200 entries (full list in `--json`).
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tests -v
+# Ran 22 tests ... OK
+```

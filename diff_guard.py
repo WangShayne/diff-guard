@@ -496,7 +496,7 @@ def render_report(result, old_path, new_path) -> str:
         lines += ["无字段级改动。", ""]
     lines += ["---",
               "本报告只报告「改了什么」，不判断改动是否正确；是否接受改动请人工确认。",
-              "日更三作 ThreeADay · 日更三个 AI 项目，成败都公开", ""]
+              ""]
     return "\n".join(lines)
 
 
